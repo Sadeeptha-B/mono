@@ -5,7 +5,12 @@
     "useDefineForClassFields": true,
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "module": "ESNext",
-    "types": ["vite/client", "vitest/globals"],
+    // `node` is for the two tests that read the repository from disk,
+    // ambient.test.ts and contract/boundary.test.ts. Vitest 3's declarations
+    // used to pull Node's types into this program implicitly; Vitest 4's do
+    // not, so the dependency is named here instead. It is the same program the
+    // app compiled against before, made explicit rather than widened.
+    "types": ["vite/client", "vitest/globals", "node"],
 
     "moduleResolution": "bundler",
     "allowImportingTsExtensions": true,

@@ -348,6 +348,7 @@ behind its shape.
 | CI verifies every pull request; the local routine stays narrow | The full production browser suite runs in CI on each PR. Locally it is reserved for what the dev server cannot show — build, PWA, service worker, lazy loading, the test harness — and releases. When CI only ran on `main`, failures were found by the deploy. |
 | The browser suite has a development path and a production path | `test:e2e:dev` reuses a Vite server for fast, filtered runs; `test:e2e` builds and previews. Both share every browser setting and assertion. |
 | Unit tests for rules, browser tests for wiring | A domain rule and its variations are unit-tested beside the domain code; a browser test proves the rule reaches the screen, once per user-visible behavior. Vitest defaults to Node; files that need browser globals opt into jsdom. |
+| `workbox-build` is given a patched `glob` through `overrides` | Workbox still asks for `glob@^11`, which has advisories fixed only from 14.0.6, and `npm audit fix` satisfies them by downgrading `vite-plugin-pwa` and Workbox instead. Workbox only calls `globSync` with `cwd`, `follow` and `ignore`, which glob 14 keeps, and the precache list builds identically. Drop the override once Workbox's own range admits a patched `glob`. |
 | React and Motion are split into chunks by hand | A caching decision, not a size one. Mono is a precached PWA, so an ordinary release refetches the app chunk alone rather than a file with React inside it. |
 | Motion loads `domAnimation` through one `LazyMotion` at the root | It is the animations and gestures the app uses, without drag and layout projection. Given a feature set inside `PixelCat`, it reallocated a context value per cat per second. |
 | A view needed when things are failing is never lazy-loaded | Settings holds Export, the rescue for the one unrecoverable failure. Deferred, it sat behind a fetch that can fail in exactly that state. |
@@ -484,6 +485,13 @@ boundary either: it turns the other axis into a second scroll container.
 **Do not add `--omit=optional` to `npm ci`.** Rollup ships its platform binaries
 as optional dependencies, so omitting them does not skip `sharp`, it breaks
 `vite build`.
+
+**`npm audit fix` stops with `EALLOWREMOTE` under npm 12.** npm 12 defaults
+`allow-remote` to `none`, and it refuses Tailwind's `oxide-wasm32-wasi`, which
+the lockfile records by tarball URL with bundled dependencies, even though that
+URL is on the npm registry. A plain install never needs that package and
+succeeds; anything that re-resolves the whole tree does not. Pass
+`--allow-remote=all` to that one command rather than loosening it in `.npmrc`.
 
 **A diff that is mostly whitespace is a configuration bug.** An `.editorconfig`
 property before any `[…]` section applies to nothing, and an editor reindented
