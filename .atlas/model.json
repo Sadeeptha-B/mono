@@ -1,0 +1,140 @@
+{
+  "name": "Mono",
+  "exclude": ["**/*.test.ts", "**/*.test.tsx", "e2e/**", "docs/**", "public/**", "*.config.ts",
+              "extension/src/chrome.fake.ts", "src/vite-env.d.ts", "**/*.md", "package-lock.json"],
+  "open": ["world"],
+  "publish": false,
+  "editorUrl": "vscode://file/{path}:{line}",
+  "root": { "id": "world", "kind": "world", "name": "Mono", "children": [
+    { "id": "you", "kind": "actor", "name": "You", "summary": "Plans a day, names each block's purpose" },
+    { "id": "mono", "kind": "system", "name": "Mono", "summary": "Local-first PWA planning focus blocks", "children": [
+
+      { "id": "app", "kind": "container", "name": "App screens", "summary": "Everything drawn in the browser tab", "children": [
+        { "id": "shell", "name": "Shell & header", "summary": "Routing, header tools, settings, warnings",
+          "paths": ["index.html", "src/main.tsx", "src/app/**", "src/hooks/useRoute.ts",
+                    "src/components/AppHeader.tsx", "src/components/HeaderMark.tsx",
+                    "src/components/HeaderStatus.tsx", "src/components/headerPopover.ts",
+                    "src/components/CornerCard.tsx", "src/components/StorageWarning.tsx",
+                    "src/components/SettingsPanel.tsx", "src/index.css"] },
+        { "id": "stage", "name": "Stage", "summary": "Session prompts: setup, purpose, timer, breaks",
+          "paths": ["src/components/stage/**", "src/components/prompts/**",
+                    "src/components/FocusTimer.tsx", "src/components/QuestionClock.tsx",
+                    "src/components/timerFace.ts", "src/components/Clock.tsx",
+                    "src/components/BlockLog.tsx", "src/components/BlockTasks.tsx",
+                    "src/components/blockPick.ts", "src/components/breakCost.ts",
+                    "src/components/TodayHours.tsx", "src/components/TodayList.tsx",
+                    "src/components/useTodayBacklog.ts", "src/components/keepsBlock.ts"] },
+        { "id": "calendar", "name": "Calendar & timeline", "summary": "Day on a time axis, dragging, routine",
+          "paths": ["src/components/Calendar/**", "src/components/TimelinePage/**",
+                    "src/components/Routine/**", "src/components/RoutineLink.tsx",
+                    "src/components/CommitmentFields.tsx", "src/components/RepeatFields.tsx",
+                    "src/components/RegionShapeEditor.tsx", "src/components/stretch.ts",
+                    "src/components/minutes.ts", "src/components/Later.tsx",
+                    "src/components/LaterMenu.tsx"] },
+        { "id": "tasks-ui", "name": "Tasks", "summary": "Backlog board, tree, and task pickers",
+          "paths": ["src/components/Tasks/**", "src/components/allTasks/**",
+                    "src/components/AllTasksPane.tsx", "src/components/TaskBrowser.tsx",
+                    "src/components/GroupedTasks.tsx", "src/components/carry.tsx"] },
+        { "id": "companion", "name": "Companion", "summary": "Pixel cat crossing the focus room",
+          "paths": ["src/components/Companion/**"] },
+        { "id": "ambient", "name": "Rooms & sound", "summary": "Palette, room themes, procedural audio",
+          "paths": ["src/ambient/**"] },
+        { "id": "pip", "name": "Mini window", "summary": "Always-on-top timer window",
+          "paths": ["src/pip/**"] },
+        { "id": "guide", "name": "Guide", "summary": "User walkthrough quoting live settings",
+          "paths": ["src/components/Guide/**"] },
+        { "id": "ui-kit", "quiet": true, "name": "UI kit", "summary": "Buttons, fields, icons, hover cards",
+          "paths": ["src/components/ui.tsx", "src/components/icons.tsx",
+                    "src/components/HoverNote.tsx", "src/components/hoverCard.ts",
+                    "src/components/useLeave.ts"] }
+      ]},
+
+      { "id": "domain", "kind": "container", "name": "Core logic", "summary": "Pure rules: no clock, no storage", "children": [
+        { "id": "planner", "name": "Planner", "summary": "Derives the day's plan from scratch",
+          "paths": ["src/domain/planner.ts", "src/domain/recurrence.ts", "src/domain/breakRoom.ts",
+                    "src/domain/intervals.ts", "src/domain/time.ts"] },
+        { "id": "machine", "name": "Session machine", "summary": "Phases, event log, day vitals",
+          "paths": ["src/domain/machine.ts", "src/domain/events.ts",
+                    "src/domain/vitals.ts", "src/domain/dayProgress.ts"] },
+        { "id": "backlog-rules", "name": "Backlog rules", "summary": "Areas, tasks, today, later",
+          "paths": ["src/domain/tasks.ts", "src/domain/today.ts", "src/domain/later.ts"] },
+        { "id": "vocab", "quiet": true, "name": "Vocabulary", "summary": "Core domain types and room ids",
+          "paths": ["src/domain/types.ts"] }
+      ]},
+
+      { "id": "state", "kind": "container", "name": "State & clock", "summary": "Stores, ids, persistence, the ticker", "children": [
+        { "id": "session-store", "name": "Session store", "summary": "Event log, settings, backup, health",
+          "paths": ["src/store/session.ts", "src/store/schema.ts", "src/store/ids.ts",
+                    "src/store/backup.ts", "src/store/storageHealth.ts"] },
+        { "id": "backlog-store", "name": "Backlog store", "summary": "Tasks in IndexedDB, folds, draft pad",
+          "paths": ["src/store/tasks.ts", "src/store/taskDb.ts", "src/store/owed.ts",
+                    "src/store/taskFolds.ts", "src/store/draftPad.ts"] },
+        { "id": "clock", "name": "Ticker & reconcile", "summary": "One ticker, catch-up, notifications",
+          "paths": ["src/hooks/useNow.ts", "src/hooks/useReconciliation.ts",
+                    "src/hooks/useNotifications.ts"] },
+        { "id": "publisher", "name": "Blocking publisher", "summary": "Tells the extension what's running",
+          "paths": ["src/blocking/**"] },
+        { "id": "pwa", "name": "Offline install", "summary": "Service worker, never reloads mid-block",
+          "paths": ["src/pwa/**"] }
+      ]},
+
+      { "id": "storage", "kind": "datastore", "name": "Browser storage", "summary": "localStorage log, IndexedDB backlog",
+        "detect": { "text": "localStorage\\.|indexedDB\\.open", "label": "persist" } },
+
+      { "id": "ext", "kind": "container", "name": "Site blocker", "summary": "Chromium extension blocking sites during blocks", "children": [
+        { "id": "contract", "name": "Wire contract", "summary": "Shared message type, both sides",
+          "paths": ["src/contract/**"] },
+        { "id": "bridge", "name": "Bridge", "summary": "Relays Mono's intent to the worker",
+          "paths": ["extension/src/bridge.content.ts", "extension/src/messages.ts"] },
+        { "id": "worker", "name": "Worker", "summary": "Keeps blocking rules matching the block",
+          "paths": ["extension/src/background.ts", "extension/src/authority.ts",
+                    "extension/src/rules.ts", "extension/src/state.ts",
+                    "extension/src/permissions.ts", "extension/src/hosts.ts"] },
+        { "id": "ext-pages", "name": "Popup & block page", "summary": "Blocklist editor and blocked interstitial",
+          "paths": ["extension/src/popup.*", "extension/src/blocked.*", "extension/src/shared.css"] },
+        { "id": "ext-config", "quiet": true, "name": "Manifest & origins", "summary": "Where Mono lives; generated manifest",
+          "paths": ["extension/src/manifest.ts", "extension/src/origins.ts"] }
+      ]},
+
+      { "id": "tooling", "kind": "container", "name": "Tooling", "summary": "Build, icon and visual QA scripts", "children": [
+        { "id": "ext-build", "name": "Extension build", "summary": "Bundles the extension into dist-extension",
+          "paths": ["scripts/build-extension.ts"] },
+        { "id": "art", "name": "Icons & QA sheet", "summary": "Icons and companion contact sheet",
+          "paths": ["scripts/gen-icons.ts", "scripts/icon-tile.ts", "scripts/preview-companion.ts"] }
+      ]}
+    ]},
+
+    { "id": "outside", "kind": "outside", "name": "Browser services", "summary": "Platform APIs Mono leans on", "children": [
+      { "id": "ext-dnr", "kind": "external", "name": "Chrome APIs", "summary": "Blocking rules, storage, alarms, permissions",
+        "detect": { "text": "chrome\\.(declarativeNetRequest|storage|alarms|permissions)", "label": "API" } },
+      { "id": "ext-notify", "kind": "external", "name": "Notifications", "summary": "Block-end system notifications",
+        "detect": { "text": "new Notification\\(|Notification\\.requestPermission", "label": "API" } },
+      { "id": "ext-pip", "kind": "external", "name": "Picture-in-Picture", "summary": "Document PiP for the mini window",
+        "detect": { "text": "documentPictureInPicture", "label": "API" } },
+      { "id": "ext-audio", "kind": "external", "name": "Web Audio", "summary": "Chime and ambient sound synthesis",
+        "detect": { "text": "new (window\\.)?AudioContext|webkitAudioContext", "label": "API" } },
+      { "id": "ext-sw", "kind": "external", "name": "Service worker", "summary": "Offline caching via vite-plugin-pwa",
+        "detect": { "packages": ["virtual:pwa-register*", "vite-plugin-pwa"], "label": "registers" } },
+      { "id": "ext-sharp", "kind": "external", "name": "sharp", "summary": "Rasterises generated SVG art",
+        "detect": { "packages": ["sharp"], "label": "renders" } }
+    ]}
+  ]},
+  "links": [
+    { "from": "you", "to": "app", "label": "uses" },
+    { "from": "you", "to": "ext-pages", "label": "blocklist" },
+    { "from": "src/blocking/publish.ts", "to": "extension/src/bridge.content.ts", "label": "postMessage" },
+    { "from": "extension/src/bridge.content.ts", "to": "extension/src/background.ts", "label": "runtime msg" },
+    { "from": "ext-build", "to": "ext", "label": "builds" }
+  ],
+  "labels": [
+    { "from": "src/components/**", "to": "src/store/**", "label": "reads/acts" },
+    { "from": "src/store/**", "to": "src/domain/**", "label": "derives" },
+    { "from": "src/components/**", "to": "src/domain/**", "label": "derives" }
+  ],
+  "notes": {
+    "src/components/Clock.tsx": "Wall-clock time and date on the idle stage.",
+    "src/components/SettingsPanel.tsx": "Settings dialog: durations, backup, guide link.",
+    "src/main.tsx": "Boot: theme, stores, blocking feed, service worker, React.",
+    "index.html": "The page shell Vite serves."
+  }
+}
