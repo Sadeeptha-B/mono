@@ -559,6 +559,10 @@ test('areas can be added, renamed, archived and restored', async ({ page }) => {
   await main(page).getByRole('button', { name: 'Archive Fitness' }).click()
   await expect(main(page).getByRole('heading', { name: 'Fitness' })).toHaveCount(0)
   await showPutAway(page)
+  // Drawn as a folded band: its name, and what it holds.
+  await expect(
+    main(page).getByRole('region', { name: 'Archived area: Fitness' }),
+  ).toContainText('Nothing open in it.')
   await main(page).getByRole('button', { name: 'Restore Fitness' }).click()
   await showOpen(page)
   await expect(main(page).getByRole('heading', { name: 'Fitness' })).toBeVisible()
@@ -793,26 +797,79 @@ test('a finished epic takes its tasks with it, and reopening brings them back', 
   await expect(epic(page, 'Mono auth')).toContainText('CSRF token')
 })
 
-test('a finished outcome is put away with its tasks nested under it, each as it was', async ({
-  page,
-}) => {
+test('what is put away is laid out as the board, crossed out where it sat', async ({ page }) => {
   await openMono(page)
   await openTasks(page)
   await buildAuthEpic(page)
   await addOnTasksPage(page, 'task', 'Login pages', 'Remember me')
+  await addOnTasksPage(page, 'outcome', 'Mono auth', 'Sign-up')
   await main(page).getByRole('checkbox', { name: 'Login form done' }).check()
+  await main(page).getByRole('button', { name: 'Drop CSRF token' }).click()
 
   await main(page).getByRole('button', { name: 'Mark Login pages done' }).click()
   await expect(outcome(page, 'Login pages')).toHaveCount(0)
   await showPutAway(page)
   const work = main(page).getByRole('region', { name: 'Put away in Work' })
-  await expect(work).toContainText('Mono auth')
-  const inside = work.getByRole('list', { name: 'Inside Login pages' })
+
+  // The open epic is the card its put-away work sits beside, as on the
+  // board; an outcome with nothing put away in it is not drawn, nor an area.
+  const auth = work.getByRole('region', { name: 'Epic: Mono auth' })
+  const own = auth.getByRole('list', { name: 'Mono auth tasks' })
+  await expect(own.getByRole('listitem')).toHaveText(['Dropped: CSRF token'])
+  await expect(own.getByText('CSRF token', { exact: true })).toHaveCSS(
+    'text-decoration-line',
+    'line-through',
+  )
+  await expect(auth.getByRole('region', { name: 'Outcome: Sign-up' })).toHaveCount(0)
+  await expect(main(page).getByRole('region', { name: 'Put away in Personal' })).toHaveCount(0)
+
+  // The finished outcome is its column, crossed out, with its tasks under it
+  // as they were left: only what was finished itself is crossed out.
+  const pages = auth.getByRole('region', { name: 'Outcome: Login pages' })
+  await expect(pages.getByRole('heading', { name: 'Login pages', exact: true })).toHaveCSS(
+    'text-decoration-line',
+    'line-through',
+  )
+  const inside = pages.getByRole('list', { name: 'Login pages tasks' })
   await expect(inside.getByRole('listitem')).toHaveText(['Done: Login form', 'Open: Remember me'])
   await expect(inside.getByText('Login form', { exact: true })).toHaveCSS(
     'text-decoration-line',
     'line-through',
   )
+  await expect(inside.getByText('Remember me', { exact: true })).toHaveCSS(
+    'text-decoration-line',
+    'none',
+  )
+  // Read-only in there, since the outcome hides them.
+  await expect(inside.getByRole('button')).toHaveCount(0)
+
+  // Laid out as the board: the epic's card left of the rule, its columns
+  // side by side and level along the right of it.
+  const card = auth.getByRole('heading', { name: 'Mono auth', level: 3 })
+  const ownHeading = auth.getByRole('heading', { name: 'Tasks', exact: true })
+  const measure = () => Promise.all([card, pages, ownHeading].map((l) => l.boundingBox()))
+  const [c, a, t] = await measure()
+  expect(a!.x).toBeGreaterThan(c!.x + c!.width)
+  expect(t!.x).toBeGreaterThan(a!.x + a!.width)
+  expect(Math.abs(t!.y - a!.y)).toBeLessThan(2)
+  // On a phone the halves stack as the board's do, and the columns with them.
+  const wide = page.viewportSize()!
+  await page.setViewportSize({ width: 400, height: wide.height })
+  const [cn, an, tn] = await measure()
+  expect(an!.y).toBeGreaterThan(cn!.y + cn!.height)
+  expect(tn!.y).toBeGreaterThan(an!.y + an!.height)
+  // Nor does either view scroll sideways on the narrowest phone with a
+  // larger default font, which scales every rem the columns are sized in.
+  await page.setViewportSize({ width: 320, height: wide.height })
+  await page.evaluate(() => (document.documentElement.style.fontSize = '24px'))
+  const sideways = () =>
+    page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  expect(await sideways()).toBe(0)
+  await showOpen(page)
+  expect(await sideways()).toBe(0)
+  await showPutAway(page)
+  await page.evaluate(() => (document.documentElement.style.fontSize = ''))
+  await page.setViewportSize(wide)
 
   // The outcome's card is where they come back from, as they were.
   await work.getByRole('button', { name: 'Reopen Login pages' }).click()
@@ -823,6 +880,47 @@ test('a finished outcome is put away with its tasks nested under it, each as it 
   await expect(
     outcome(page, 'Login pages').getByRole('list', { name: 'Login pages tasks' }),
   ).not.toContainText('Login form')
+})
+
+test('an archived area is drawn among the others, and comes back where it stood', async ({
+  page,
+}) => {
+  await openMono(page)
+  // Tied on order, the archived one held first: a tie breaks by the sequence
+  // held, on both views alike.
+  await importSession(page, {
+    version: 4,
+    dayKey: '2026-08-20',
+    events: [],
+    tasks: {
+      areas: [
+        { id: 'old', name: 'Garden', order: 0, createdAt: 1, updatedAt: 1, archivedAt: 1 },
+        { id: 'home', name: 'Home', order: 0, createdAt: 1, updatedAt: 1 },
+      ],
+      items: [
+        {
+          id: 'gate',
+          kind: 'task',
+          title: 'Fix the gate',
+          parentId: 'home',
+          status: 'dropped',
+          order: 0,
+          createdAt: 1,
+          updatedAt: 1,
+        },
+      ],
+    },
+  })
+  await openTasks(page)
+  await showPutAway(page)
+  const bands = main(page).getByRole('region', { name: /^(Archived area: |Put away in )/ })
+  await expect(bands).toHaveCount(2)
+  await expect(bands.nth(0)).toHaveAccessibleName('Archived area: Garden')
+  await expect(bands.nth(1)).toHaveAccessibleName('Put away in Home')
+
+  await main(page).getByRole('button', { name: 'Restore Garden' }).click()
+  await showOpen(page)
+  await expect(main(page).getByRole('heading', { level: 2 })).toHaveText(['Garden', 'Home'])
 })
 
 test("a task ticked today stays in today's backlog, crossed out rather than offered", async ({

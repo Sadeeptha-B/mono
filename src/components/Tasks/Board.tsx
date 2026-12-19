@@ -149,7 +149,6 @@ function AreaBand({
     (items) => everyEpicsColumns(area.id, items),
     tree.items,
   )
-  const inbox = openTasksUnder(area.id, tree.items).length
 
   const actions = rename.field === null && (
     <div className="flex flex-wrap items-center gap-x-1 gap-y-1 md:justify-end md:pt-0.5">
@@ -231,14 +230,7 @@ function AreaBand({
           <DropZone target={area.id} className="min-w-0">
             <MoveHere target={area.id} name={area.name} landOn={foldLanding(area.id)} />
             <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-              <p className="text-sm text-muted md:pt-0.5">
-                {openEpics.length === 0 && inbox === 0
-                  ? 'Nothing open in it.'
-                  : [
-                      ...(openEpics.length > 0 ? [count(openEpics.length, 'epic')] : []),
-                      ...(inbox > 0 ? [`${inbox} in the inbox`] : []),
-                    ].join(' · ')}
-              </p>
+              <p className="text-sm text-muted md:pt-0.5">{areaSummary(area.id, tree.items)}</p>
               {actions}
             </div>
           </DropZone>
@@ -304,14 +296,32 @@ function AreaContents({
 }
 
 /**
+ * What a folded area says it holds, on the line beside its name: here, and
+ * for an archived area on the put-away view (`PutAwayView`), which is drawn as
+ * a folded band.
+ */
+export function areaSummary(areaId: string, items: readonly Item[]): string {
+  const epics = openContainers(areaId, 'epic', items).length
+  const inbox = openTasksUnder(areaId, items).length
+  if (epics === 0 && inbox === 0) return 'Nothing open in it.'
+  return [
+    ...(epics > 0 ? [count(epics, 'epic')] : []),
+    ...(inbox > 0 ? [`${inbox} in the inbox`] : []),
+  ].join(' · ')
+}
+
+/**
  * One row of a band: what the area is made of on the left of the rule, what
  * that holds on the right.
  *
  * Named rows are regions, so an epic's card and its board are found together.
  * Below `md` the halves stack, and a short rule down the left of the second
  * half keeps it reading as belonging to the first.
+ *
+ * Shared with the put-away view (`PutAwayView`), which lays out what is put
+ * away as this board lays out the work, so the two cannot drift apart.
  */
-function Row({
+export function Row({
   side,
   label,
   slot,
@@ -350,9 +360,15 @@ function Row({
 
 /**
  * Columns side by side that wrap, rather than scroll, when they run out of
- * room — the page never scrolls sideways, and a phone gets one column.
+ * room — the page never scrolls sideways, and a phone gets one column. Shared
+ * with the put-away view, as `Row` is.
+ *
+ * A column is at least 12rem, but never wider than the board: on the
+ * narrowest phone, with a larger default font scaling every rem, 12rem is
+ * more than the indented half of a row has, and the one column it leaves
+ * would push the page sideways.
  */
-function Board({
+export function Board({
   drop,
   className = '',
   children,
@@ -365,7 +381,7 @@ function Board({
   return (
     <div
       {...drop}
-      className={`grid grid-cols-[repeat(auto-fill,minmax(12rem,1fr))] items-start gap-4 ${className}`}
+      className={`grid grid-cols-[repeat(auto-fill,minmax(min(100%,12rem),1fr))] items-start gap-4 ${className}`}
     >
       {children}
     </div>

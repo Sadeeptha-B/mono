@@ -122,9 +122,18 @@ export function canParent(child: ItemKind, parent: ParentKind): boolean {
 /** Not tombstoned. */
 export const isLive = (record: { deletedAt?: Ms }): boolean => record.deletedAt === undefined
 
+/**
+ * Every live area, archived or not, in display order. Areas tied on `order`
+ * keep the sequence they are held in, since the sort is stable; every list of
+ * areas is cut from this one, so a tie breaks the same way in each — the
+ * tasks page draws archived areas among the active ones, and one restored
+ * stays where it was seen.
+ */
+export const liveAreas = (areas: readonly Area[]): Area[] => areas.filter(isLive).sort(byOrder)
+
 /** Areas a picker should offer: live and not archived, in display order. */
 export const activeAreas = (areas: readonly Area[]): Area[] =>
-  areas.filter((a) => isLive(a) && a.archivedAt === undefined).sort(byOrder)
+  liveAreas(areas).filter((a) => a.archivedAt === undefined)
 
 // -----------------------------------------------------------------------------
 // Projections, over one index per backlog snapshot.
@@ -694,42 +703,66 @@ export const isPutAway = (item: Item): boolean =>
   item.status !== 'open' || item.archivedAt !== undefined
 
 /**
- * One thing put away inside an area, as the tasks page lists it: the item,
- * the open places between it and the area (`['Mono auth', 'Login pages']`;
- * empty straight under the area), and when it was put away.
- */
-export type PutAwayEntry = { item: Item; path: readonly string[]; at: Ms }
-
-/**
- * Everything put away in the working part of one area, most recent first.
+ * Everything put away in the working part of one area: what the tasks page's
+ * other view draws, and what its switch counts.
+ *
+ * Depth first, in sibling order — an epic's own tasks among its outcomes,
+ * wherever their orders fall. That is not the board's order, which draws an
+ * epic's outcomes before its own tasks; nothing reads this list in order. The
+ * switch counts it, `putAwayShown` makes a set of it, and the view lays each
+ * place's children out itself, as the board does.
  *
  * Only the top of each put-away subtree: an item put away under an open
  * place. What sits inside a finished or archived epic or outcome is hidden by
- * it and comes back with it, so it is that place's to show, not a line of its
+ * it and comes back with it, so it is that place's to show, not a thing of its
  * own — the same rule that hides it from the board (`isInActiveTree`).
- *
- * When is the archive stamp, else the finish, else the last write: a drop
- * keeps no time of its own, and the last write is the drop for anything not
- * touched since.
  */
-export function putAwayIn(areaId: string, items: readonly Item[]): PutAwayEntry[] {
-  const found: PutAwayEntry[] = []
-  const visit = (parentId: string, path: readonly string[]) => {
+export function putAwayIn(areaId: string, items: readonly Item[]): Item[] {
+  const found: Item[] = []
+  const visit = (parentId: string) => {
     for (const child of childrenOf(parentId, items)) {
-      if (isPutAway(child)) {
-        found.push({ item: child, path, at: putAwayAt(child) })
-      } else if (child.kind !== 'task') {
-        visit(child.id, [...path, child.title])
-      }
+      if (isPutAway(child)) found.push(child)
+      else if (child.kind !== 'task') visit(child.id)
     }
   }
-  visit(areaId, [])
-  // Stable, so things put away at the same moment keep their sibling order.
-  return found.sort((a, b) => b.at - a.at)
+  visit(areaId)
+  return found
 }
 
-const putAwayAt = (item: Item): Ms =>
-  item.archivedAt ?? (item.status === 'done' ? item.doneAt : undefined) ?? item.updatedAt
+/**
+ * What the put-away view draws of one area, which it lays out as the board
+ * lays out the work: the ids of each thing put away (`putAwayIn`, passed in
+ * as `tops`) that `keep` lets through, and of every open epic and outcome on
+ * the way down to one.
+ *
+ * Built from the same tops the switch counts, so the view and the count
+ * cannot disagree about what is put away, and by walking up from each rather
+ * than down the area again. The open places are there as the board's
+ * skeleton — an epic's card for a dropped task in it to sit beside — and only
+ * where they lead somewhere, so the view is not a board of empty columns.
+ * What sits inside a put-away epic or outcome is not named here: it is drawn
+ * whole, under the place that hides it.
+ */
+export function putAwayShown(
+  tops: readonly Item[],
+  items: readonly Item[],
+  keep: (item: Item) => boolean,
+): ReadonlySet<string> {
+  const { byId } = indexItems(items)
+  const shown = new Set<string>()
+  for (const top of tops) {
+    if (!keep(top)) continue
+    shown.add(top.id)
+    // Up through the open places to the area, which is not an item. Stops at
+    // a place already named, so a shared epic is walked once.
+    let place = byId.get(top.parentId)
+    while (place !== undefined && !shown.has(place.id)) {
+      shown.add(place.id)
+      place = byId.get(place.parentId)
+    }
+  }
+  return shown
+}
 
 /** The open, unarchived epics or outcomes directly under a parent. */
 export const openContainers = (
