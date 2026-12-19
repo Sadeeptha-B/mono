@@ -139,7 +139,7 @@ beside them — and an area, an outcome or an epic's own tasks folds down to
 what heads it, while an epic folds every column in it and keeps its outcomes
 in view, every epic in an area at once if asked; everything done,
 dropped or archived is the backlog's other view, **Put away**, from a switch
-beside the page's title.
+beside the page's title, laid out as the same board and crossed out.
 Areas, epics, outcomes and tasks are put in order by dragging, there or in All
 Tasks, or a step at a time from the keyboard, and today's list follows that
 order.

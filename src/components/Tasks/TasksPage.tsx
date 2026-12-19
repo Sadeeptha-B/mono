@@ -119,7 +119,7 @@ import { useTasks } from '@/store/tasks'
 import {
   activeAreas,
   activeTasks,
-  isLive,
+  liveAreas,
   openContainers,
   openTasksBeneath,
   openTasksUnder,
@@ -231,16 +231,20 @@ function Backlog({ hand }: { hand: CarryHand }) {
   const [view, setView] = useState<BacklogView>('open')
   // Per backlog snapshot, not per render: the header's timer re-renders this
   // page every second, and the backlog has not changed on most of those.
-  const archived = useMemo(
-    () => allAreas.filter((a) => isLive(a) && a.archivedAt !== undefined),
-    [allAreas],
-  )
   const areas = useMemo(() => activeAreas(allAreas), [allAreas])
-  // What each area has put away, counted on the switch even while the board is showing.
+  // What every live area has put away, in the order both views draw areas
+  // (`liveAreas`): an archived area is put away whole. Counted on the switch
+  // even while the board is showing, and drawn from the same list on the
+  // other view, so the two cannot disagree.
   const byArea = useMemo(
-    () => areas.map((area) => ({ area, entries: putAwayIn(area.id, items) })),
-    [areas, items],
+    () =>
+      liveAreas(allAreas).map((area) => ({
+        area,
+        tops: area.archivedAt === undefined ? putAwayIn(area.id, items) : [],
+      })),
+    [allAreas, items],
   )
+  const putAway = useMemo(() => putAwayCount(byArea), [byArea])
   const inPlay = useMemo(() => activeTasks(items, allAreas), [items, allAreas])
   const inPlayById = useMemo(() => new Map(inPlay.map((t) => [t.id, t])), [inPlay])
   // What an epic's or outcome's sun chooses: every open task in play beneath it.
@@ -312,7 +316,7 @@ function Backlog({ hand }: { hand: CarryHand }) {
         <h1 className="text-3xl font-light text-bright sm:text-4xl">Tasks</h1>
         <BacklogSwitch
           view={view}
-          putAway={putAwayCount(byArea, archived)}
+          putAway={putAway}
           onView={(next) => {
             // Nothing on the other view takes what is in hand.
             carry.putDown()
@@ -344,7 +348,7 @@ function Backlog({ hand }: { hand: CarryHand }) {
             </div>
           </>
         ) : (
-          <PutAwayView byArea={byArea} archivedAreas={archived} items={items} />
+          <PutAwayView byArea={byArea} items={items} />
         )}
       </section>
       <CarryStatus />

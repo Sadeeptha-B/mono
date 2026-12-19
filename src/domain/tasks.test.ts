@@ -21,6 +21,7 @@ import {
   isOpenContainer,
   isPutAway,
   isVersion,
+  liveAreas,
   liveDescendantsOf,
   newArea,
   newItem,
@@ -35,6 +36,7 @@ import {
   placeAmong,
   purposeParts,
   putAwayIn,
+  putAwayShown,
   tasksOfOutcome,
   PURPOSE_MAX_LENGTH,
   reopen,
@@ -142,6 +144,19 @@ describe('activeAreas', () => {
       { ...newArea('gone', 'Gone', 3, AT), deletedAt: AT },
     ]
     expect(activeAreas(areas).map((a) => a.id)).toEqual(['personal', 'work'])
+  })
+
+  it('breaks ties as the live list does, so an area restored stays where it stood', () => {
+    // Tied on order: the sequence held decides, archived or not.
+    const archived = { ...newArea('old', 'Old', 0, AT), archivedAt: AT }
+    const areas = [archived, { ...work, order: 0 }, { ...personal, order: 0 }]
+    expect(liveAreas(areas).map((a) => a.id)).toEqual(['old', 'work', 'personal'])
+    const { archivedAt: _, ...restored } = archived
+    expect(activeAreas([restored, ...areas.slice(1)]).map((a) => a.id)).toEqual([
+      'old',
+      'work',
+      'personal',
+    ])
   })
 })
 
@@ -725,7 +740,7 @@ describe('what the tasks page shows as finished', () => {
     expect(isPutAway(item('form', 'task', 'work', { archivedAt: AT }))).toBe(true)
   })
 
-  it("lists the top of each put-away subtree in an area, under the open places above it, newest first", () => {
+  it('lists the top of each put-away subtree in an area, depth first in sibling order', () => {
     const items = [
       item('auth', 'epic', 'work', { title: 'Mono auth' }),
       item('pages', 'outcome', 'auth', { title: 'Login pages' }),
@@ -742,14 +757,45 @@ describe('what the tasks page shows as finished', () => {
       item('gone', 'task', 'work', { status: 'done', doneAt: 9_000, deletedAt: 9_000, updatedAt: 9_000 }),
       item('gate', 'task', 'personal', { status: 'done', doneAt: 9_500, updatedAt: 9_500 }),
     ]
-    expect(putAwayIn('work', items).map(({ item, path, at }) => [item.id, path, at])).toEqual([
-      ['billing', [], 7_000],
-      ['cookie', ['Mono auth', 'Login pages'], 5_000],
-      ['csrf', ['Mono auth'], 4_000],
-      ['reset', ['Mono auth'], 3_000],
-      ['call', [], 2_000],
+    // An epic's own task among its outcomes, as their orders fall, not after
+    // them as the board draws it: the view lays each place out itself.
+    expect(putAwayIn('work', items).map((i) => i.id)).toEqual([
+      'cookie',
+      'csrf',
+      'reset',
+      'billing',
+      'call',
     ])
-    expect(putAwayIn('personal', items).map((e) => e.item.id)).toEqual(['gate'])
+    expect(putAwayIn('personal', items).map((i) => i.id)).toEqual(['gate'])
+  })
+
+  it('draws the put-away tops on the board, with the open places that lead to them and no others', () => {
+    const items = [
+      item('auth', 'epic', 'work', { title: 'Mono auth' }),
+      item('pages', 'outcome', 'auth'),
+      item('form', 'task', 'pages'),
+      item('cookie', 'task', 'pages', { status: 'done', doneAt: AT }),
+      item('csrf', 'task', 'auth', { status: 'dropped' }),
+      // An open outcome with nothing put away in it is not drawn.
+      item('signup', 'outcome', 'auth'),
+      item('field', 'task', 'signup'),
+      item('reset', 'outcome', 'auth', { status: 'done', doneAt: AT }),
+      // Inside a finished outcome: drawn with it, not named on its own.
+      item('inside', 'task', 'reset', { status: 'done', doneAt: AT }),
+      // An open epic with nothing put away in it is not drawn either.
+      item('billing', 'epic', 'work'),
+      item('invoice', 'task', 'billing'),
+      item('call', 'task', 'work', { status: 'done', doneAt: AT, archivedAt: AT }),
+      item('gone', 'task', 'work', { status: 'done', doneAt: AT, deletedAt: AT }),
+    ]
+    const tops = putAwayIn('work', items)
+    const all = putAwayShown(tops, items, () => true)
+    expect([...all].sort()).toEqual(['auth', 'call', 'cookie', 'csrf', 'pages', 'reset'])
+
+    // Narrowed: only what `keep` lets through, and only the places above it.
+    const dropped = putAwayShown(tops, items, (i) => i.status === 'dropped')
+    expect([...dropped].sort()).toEqual(['auth', 'csrf'])
+    expect(putAwayShown(tops, items, () => false).size).toBe(0)
   })
 })
 
