@@ -7,6 +7,7 @@ one thing each block is for.
 Local-first: everything lives in your browser. No account, no server, no sync.
 
 ```bash
+nvm install        # Node 24, read from .nvmrc, the version CI uses
 npm install
 npm run dev        # http://localhost:5173
 npm test           # unit + property tests
