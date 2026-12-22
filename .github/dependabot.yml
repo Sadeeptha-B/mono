@@ -1,17 +1,23 @@
 # Version updates. Security updates are a repository setting rather than part
 # of this file, and they ignore the cooldown below: a patch for a published
-# advisory arrives as soon as it exists.
+# advisory is proposed as soon as it exists.
 #
-# Updates are grouped so that a week of releases is one pull request to review
-# rather than a dozen. A major version stays outside every group, so each one
-# arrives on its own and can be read against its changelog. Every pull request
-# still has to pass the `verify` job ("Test and build"), which runs the whole
-# production browser suite against the bundle that would ship. That suite is
-# what makes it safe to take a group of updates at once.
+# Grouping keeps the number of pull requests small without hiding what each
+# one changes. Each weekly npm run opens at most one pull request for
+# development dependencies and one for production dependencies. Majors are
+# left out of both groups, so each npm major arrives in a pull request of its
+# own, to be read against its changelog. Actions are fewer and change less,
+# so they come monthly and their majors are grouped too, with the one
+# exception below.
 #
-# The `workbox-build` → `glob` override in `package.json` is not something
-# Dependabot will ever remove. When an update moves `vite-plugin-pwa` or
-# Workbox, check whether Workbox's own range now admits a patched `glob` (see
+# Every pull request still has to pass the `verify` job ("Test and build"),
+# which runs the production browser suite against the bundle that would ship.
+# A pass shows the update is compatible with the app. It does not replace
+# reading the dependency changes and the lockfile diff.
+#
+# Dependabot will never remove the `workbox-build` → `glob` override in
+# `package.json`. When an update moves `vite-plugin-pwa` or Workbox, check
+# whether Workbox's own range now admits a patched `glob` (see
 # docs/decisions.md, "Building, testing and CI").
 
 version: 2
@@ -20,9 +26,9 @@ updates:
     directory: /
     schedule:
       interval: weekly
-    # A compromised release is usually caught and pulled within days. Waiting a
-    # week before proposing anything keeps Mono off the newest version during
-    # the window when that is most likely to happen.
+    # Dependabot does not propose a version until it has been published for
+    # seven days. A compromised release is usually found and pulled within
+    # that time.
     cooldown:
       default-days: 7
     commit-message:
@@ -46,5 +52,17 @@ updates:
     commit-message:
       prefix: "chore(ci)"
     groups:
+      # Neither Pages action runs on a pull request. The upload step is skipped
+      # and the deploy job runs only on `main`, so a green check proves nothing
+      # about them. They get a pull request of their own, kept together
+      # because one hands its artifact to the other. After merging it, watch
+      # the deployment on `main`.
+      pages:
+        patterns:
+          - "actions/upload-pages-artifact"
+          - "actions/deploy-pages"
       actions:
         patterns: ["*"]
+        exclude-patterns:
+          - "actions/upload-pages-artifact"
+          - "actions/deploy-pages"
