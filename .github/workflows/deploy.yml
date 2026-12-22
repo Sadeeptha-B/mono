@@ -25,6 +25,16 @@ concurrency:
 permissions:
   contents: read
 
+# Every action is pinned to a commit SHA, with its release in a comment. A tag
+# is a pointer its owner can move. This workflow deploys to Pages with an OIDC
+# token, so a retagged action would run with that authority without any change
+# appearing here. Dependabot moves the pins forward (see .github/dependabot.yml)
+# and keeps each comment in step with its SHA.
+#
+# Each checkout also sets `persist-credentials: false`. No step after it talks
+# to GitHub through git, so the token has no reason to stay on disk where any
+# later step could read it.
+
 jobs:
   # Whether a pull request touches anything but prose. GitHub reports a job
   # skipped by its `if` as successful, so `verify` stays a required check that
@@ -39,9 +49,10 @@ jobs:
       code: ${{ steps.diff.outputs.code }}
     steps:
       - if: github.event_name == 'pull_request'
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           fetch-depth: 2
+          persist-credentials: false
 
       # Skipping is the one answer that needs proof: a diff that fails, comes
       # back empty, or names anything outside prose all verify.
@@ -72,11 +83,16 @@ jobs:
     if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
-
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
-          node-version: 22
+          persist-credentials: false
+
+      # The same file a version manager reads locally. `node scripts/*.ts`
+      # relies on Node's type stripping, so CI and a development machine on
+      # different majors can disagree without either one failing loudly.
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version-file: .nvmrc
           cache: npm
 
       - run: npm ci
@@ -93,7 +109,7 @@ jobs:
       # downloaded when the lockfile moves it. The key covers the whole
       # lockfile rather than the version alone: it is cheap to be wrong in
       # the direction of an extra download.
-      - uses: actions/cache@v5
+      - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
         id: playwright-browsers
         with:
           path: ~/.cache/ms-playwright
@@ -129,14 +145,14 @@ jobs:
       - name: Package the extension
         run: cd dist-extension && zip -qr ../mono-extension.zip .
 
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: mono-extension
           path: mono-extension.zip
           retention-days: 14
 
       - if: failure()
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: playwright-report
           path: playwright-report
@@ -144,7 +160,7 @@ jobs:
 
       # Only `main` ships. A pull request proves the bundle and stops here.
       - if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-        uses: actions/upload-pages-artifact@v5
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: dist
 
@@ -162,4 +178,4 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v5
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
