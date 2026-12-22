@@ -1,4 +1,4 @@
-name: Verify and deploy
+name: CI
 
 on:
   # A pull request is verified before it can land rather than after, which
@@ -37,13 +37,14 @@ permissions:
 
 jobs:
   # Whether a pull request touches anything but prose. GitHub reports a job
-  # skipped by its `if` as successful, so `verify` stays a required check that
-  # a docs-only pull request can still satisfy. The diff is against the merge
+  # skipped by its `if` as successful, so `verify` stays the required check
+  # and a docs-only pull request can still satisfy it. The diff is against the merge
   # commit's first parent, which is exactly what merging would change, and
   # `--no-renames` lists both sides of a move so code renamed into `docs/`
   # still counts as code leaving. Every other event always verifies; `push`
   # keeps its own path filter because nothing requires a check there.
   changes:
+    name: Detect code changes
     runs-on: ubuntu-latest
     outputs:
       code: ${{ steps.diff.outputs.code }}
@@ -77,6 +78,11 @@ jobs:
   # once here, the suite also runs against the exact bundle that ships rather
   # than against a second build that happens to be made from the same commit.
   verify:
+    # This display name, not the job id, is the check that the "Enforce CI
+    # Pass" ruleset requires on `main`. Rename it without changing the ruleset
+    # in the same step and every pull request waits for a check that never
+    # reports.
+    name: Test and build
     needs: changes
     # Not `== 'true'`: if `changes` itself fails its output is empty, and a
     # skipped `verify` would then pass the required check without running.
@@ -165,6 +171,7 @@ jobs:
           path: dist
 
   deploy:
+    name: Deploy to Pages
     needs: verify
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest

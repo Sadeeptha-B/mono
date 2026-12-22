@@ -5,9 +5,9 @@
 # Updates are grouped so that a week of releases is one pull request to review
 # rather than a dozen. A major version stays outside every group, so each one
 # arrives on its own and can be read against its changelog. Every pull request
-# still has to pass `verify`, which runs the whole production browser suite
-# against the bundle that would ship. That suite is what makes it safe to take
-# a group of updates at once.
+# still has to pass the `verify` job ("Test and build"), which runs the whole
+# production browser suite against the bundle that would ship. That suite is
+# what makes it safe to take a group of updates at once.
 #
 # The `workbox-build` → `glob` override in `package.json` is not something
 # Dependabot will ever remove. When an update moves `vite-plugin-pwa` or
